@@ -1,0 +1,22 @@
+# PR checks for this repo. Governance rules live in KIRANAMART/qc-ci-templates.
+# Lint, type-check, tests and build jobs are added to this file when the app code lands (ticket CI-1).
+name: pr-checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  governance:
+    uses: KIRANAMART/qc-ci-templates/.github/workflows/pr-governance.yml@main
+    secrets:
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
