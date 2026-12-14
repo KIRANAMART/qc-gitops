@@ -1,0 +1,4 @@
+# dev overrides for qc-admin-web. Deploy = change image.tag here (PR), Argo CD syncs within ~1-2 minutes.
+# Rollback = git revert of that commit.
+image:
+  tag: 3ff8f133de3bb76edadcd6e701c583126e778c3c   # qc-admin-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-admin-web:<sha>

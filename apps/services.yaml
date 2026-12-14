@@ -1,0 +1,58 @@
+# One Application per service per environment, generated from the folders:
+#   envs/<env>/env.yaml              -> env, namespace, server, domain
+#   envs/<env>/<service>/values.yaml -> Application "<service>-<env>" using charts/<service>
+# Add a service = add charts/<service> + envs/<env>/<service>/values.yaml. Add an env = add envs/<env>/.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: services
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/KIRANAMART/qc-gitops.git
+              revision: main
+              files:
+                - path: envs/*/env.yaml
+          - git:
+              repoURL: https://github.com/KIRANAMART/qc-gitops.git
+              revision: main
+              directories:
+                - path: "envs/{{ .env }}/*"
+  template:
+    metadata:
+      name: "{{ .path.basename }}-{{ .env }}"
+      labels:
+        kiranamart.io/env: "{{ .env }}"
+        kiranamart.io/service: "{{ .path.basename }}"
+    spec:
+      project: kiranamart
+      source:
+        repoURL: https://github.com/KIRANAMART/qc-gitops.git
+        targetRevision: main
+        path: "charts/{{ .path.basename }}"
+        helm:
+          releaseName: "{{ .path.basename }}"
+          valueFiles:
+            - "../../{{ .path.path }}/values.yaml"
+          parameters:
+            - name: global.env
+              value: "{{ .env }}"
+            - name: global.domain
+              value: "{{ .domain }}"
+      destination:
+        server: "{{ .server }}"
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true    # manual kubectl edits are reverted
+        syncOptions:
+          - CreateNamespace=true
+        retry:
+          limit: 3
+          backoff: { duration: 10s, factor: 2, maxDuration: 2m }

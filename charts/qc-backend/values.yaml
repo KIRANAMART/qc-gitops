@@ -1,0 +1,52 @@
+# Defaults for every environment. envs/<env>/qc-backend/values.yaml overrides them.
+global:
+  env: dev
+  domain: ""          # from envs/<env>/env.yaml through the ApplicationSet
+
+image:
+  repository: ghcr.io/kiranamart/qc-backend
+  tag: ""             # full commit SHA (KAN-28 image pipeline); never "latest"
+
+imagePullSecrets: []
+
+podSecurityContext:
+  runAsUser: 1000     # "app" user in the image
+  runAsGroup: 1000
+  fsGroup: 1000
+
+# Plain (non-secret) env. Secrets (APP_KEY, DB_PASSWORD, REDIS_PASSWORD, ...) come from envFromSecret.
+env:
+  APP_ENV: "{{ .Values.global.env }}"
+  APP_URL: "https://api.{{ .Values.global.domain }}"
+  LOG_CHANNEL: stderr
+  DB_CONNECTION: pgsql
+  QUEUE_CONNECTION: redis
+envFromSecret: qc-backend-env
+
+# PreSync job "php artisan migrate --force". Switch on once the environment has its database.
+migrations:
+  enabled: false
+
+components:
+  api:
+    enabled: true
+    replicas: 1
+    port: 8000
+    probes:
+      liveness: /health   # process is up
+      readiness: /ready   # DB + Redis reachable
+    ingress:
+      enabled: true
+      className: traefik
+      subdomain: api
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 768Mi }
+  worker:
+    enabled: true
+    replicas: 1
+    command: ["php", "artisan", "horizon"]
+    terminationGracePeriodSeconds: 60   # let Horizon finish running jobs
+    resources:
+      requests: { cpu: 50m, memory: 192Mi }
+      limits: { memory: 512Mi }

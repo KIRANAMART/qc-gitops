@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  # Public URL of the UI (Cloudflare -> Traefik). Change with the real domain.
+  url: https://argocd.dev.kiranamart.example
+  # No local admin user: the UI and CLI need GitHub login (Dex).
+  admin.enabled: "false"
+  # Check Git every 60s (+ up to 15s jitter) so a values change syncs well inside 3 minutes.
+  # A GitHub webhook to /api/webhook makes it near-instant (docs/setup.md).
+  timeout.reconciliation: 60s
+  timeout.reconciliation.jitter: 15s
+  # GitHub login through the bundled Dex. clientID/clientSecret come from the Secret
+  # "argocd-dex-github" (created by hand, never in Git). Only members of the KIRANAMART org can log in.
+  dex.config: |
+    connectors:
+      - type: github
+        id: github
+        name: GitHub
+        config:
+          clientID: $argocd-dex-github:clientID
+          clientSecret: $argocd-dex-github:clientSecret
+          orgs:
+            - name: KIRANAMART

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+data:
+  # Nobody gets access by default. KIRANAMART org members are admins (one developer for now);
+  # add read-only teams here when the team grows, e.g. "g, KIRANAMART:qa, role:readonly".
+  policy.default: ""
+  policy.csv: |
+    g, KIRANAMART, role:admin
+  scopes: "[groups]"
