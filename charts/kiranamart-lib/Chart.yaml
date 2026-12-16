@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kiranamart-lib
+description: Shared templates (Deployment, Service, Ingress) for every KiranaMart service chart. Library only, never installed alone.
+type: library
+version: 0.1.0

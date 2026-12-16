@@ -1,3 +1,5 @@
 .env
 .env.*
 !.env.example
+# Built by "helm dependency build" (locally, in CI and by Argo CD)
+charts/*/charts/

@@ -1,0 +1,21 @@
+# Argo CD manages its own install and settings from bootstrap/argocd (version, GitHub login, RBAC).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/KIRANAMART/qc-gitops.git
+    targetRevision: main
+    path: bootstrap/argocd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false     # never let a bad commit delete Argo CD itself
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true   # Argo CD CRDs are too big for client-side apply

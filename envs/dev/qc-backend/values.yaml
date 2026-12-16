@@ -1,0 +1,7 @@
+# dev overrides for qc-backend. Deploy = change image.tag here (PR), Argo CD syncs within ~1-2 minutes.
+# Rollback = git revert of that commit.
+image:
+  tag: 36ea7479f11fc06bd9a45127de9f85dc32e51288   # qc-backend main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-backend:<sha>
+
+migrations:
+  enabled: false   # true once dev PostgreSQL exists

@@ -1,0 +1,4 @@
+# dev overrides for qc-vendor-web. Deploy = change image.tag here (PR), Argo CD syncs within ~1-2 minutes.
+# Rollback = git revert of that commit.
+image:
+  tag: d792781ee13bddeb81c6a8a1ab40596682a44dfd   # qc-vendor-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-vendor-web:<sha>

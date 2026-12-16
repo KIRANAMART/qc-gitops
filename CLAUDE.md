@@ -3,17 +3,20 @@
 GitOps repo for Argo CD: Helm values per environment (dev, staging, prod) and gateway (Kong) config. What is in this repo is what runs in the cluster.
 
 ## Status
-Empty repo. Argo CD setup and the first app manifests come with the OPS and CI tickets (KAN-38 onwards).
+KAN-38 (OPS-1) added the layout: Argo CD bootstrap (v3.6.6, GitHub login via Dex, no admin user), app of apps, ApplicationSet "services" (matrix of `envs/*/env.yaml` x `envs/<env>/*/`), library chart `kiranamart-lib` + one chart per service, dev values. Cluster setup steps: docs/setup.md. Staging/prod envs and Argo Rollouts canary come later.
 
-## Commands (planned)
+## Commands
 | Task | Command |
 |---|---|
-| Lint charts | `helm lint` |
-| Render | `helm template` |
-| Validate manifests | `kubeconform` |
-| **Tests** | helm lint + kubeconform in CI on every PR |
+| **Tests / validate** | `scripts/validate.sh` (helm lint --strict, helm template + kubeconform, kustomize build of bootstrap/argocd) |
+| Render one service | `helm dependency build charts/qc-admin-web && helm template qc-admin-web charts/qc-admin-web -f envs/dev/qc-admin-web/values.yaml --set global.domain=dev.kiranamart.example` |
+| Render Argo CD install | `kubectl kustomize bootstrap/argocd` |
 
-Update this table when the first chart lands.
+CI (`pr-checks.yml`): governance, security, "GitOps (helm lint, kubeconform)".
+
+## Structure
+- Add a service: `charts/<service>/` (depends on `kiranamart-lib`, `templates/all.yaml` includes it) + `envs/<env>/<service>/values.yaml`. Add an environment: `envs/<env>/env.yaml`.
+- Deploy = PR that changes `image.tag` (full commit SHA). Secrets: `envFromSecret` names a Secret made by External Secrets Operator (later) or kubectl, never in Git.
 
 ## Rules
 - dev deploys automatically after merge; staging by PR promotion; prod needs approval and uses canary (Argo Rollouts).

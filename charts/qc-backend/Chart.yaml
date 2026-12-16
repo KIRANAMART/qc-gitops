@@ -1,0 +1,9 @@
+apiVersion: v2
+name: qc-backend
+description: KiranaMart Laravel backend, one image run as api (Octane, port 8000) and worker (Horizon). Realtime (Reverb) comes later.
+type: application
+version: 0.1.0
+dependencies:
+  - name: kiranamart-lib
+    version: 0.1.0
+    repository: file://../kiranamart-lib

@@ -1,0 +1,36 @@
+{{- if .Values.migrations.enabled }}
+# Runs "php artisan migrate --force" before every sync (Argo CD PreSync hook).
+# The old pods keep serving until it succeeds; a failed migration stops the rollout.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "kiranamart-lib.fullname" . }}-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+  labels:
+    {{- include "kiranamart-lib.labels" (dict "ctx" . "component" "migrate") | nindent 4 }}
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "kiranamart-lib.labels" (dict "ctx" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "kiranamart-lib.image" . }}
+          command: ["php", "artisan", "migrate", "--force"]
+          {{- include "kiranamart-lib.envBlock" (dict "ctx" . "c" dict) | nindent 10 }}
+          securityContext:
+            {{- include "kiranamart-lib.containerSecurity" . | nindent 12 }}
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+{{- end }}

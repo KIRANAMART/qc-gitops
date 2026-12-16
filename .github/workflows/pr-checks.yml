@@ -28,3 +28,21 @@ jobs:
       contents: read
       actions: read
       security-events: write
+
+  # KAN-38: charts and Argo CD manifests render and match the Kubernetes schemas.
+  validate:
+    name: GitOps (helm lint, kubeconform)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - name: Install kubeconform
+        run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Validate (scripts/validate.sh)
+        run: scripts/validate.sh

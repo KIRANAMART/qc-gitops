@@ -1,0 +1,6 @@
+dependencies:
+- name: kiranamart-lib
+  repository: file://../kiranamart-lib
+  version: 0.1.0
+digest: sha256:f09d7139cd949f672212977028bdb1c296878469d9a60432c02eee7d2c93d68e
+generated: "2026-12-14T05:51:32.120453267Z"

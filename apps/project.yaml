@@ -1,0 +1,22 @@
+# Project for all KiranaMart services: only this repo as source, only kiranamart-* namespaces.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: kiranamart
+  namespace: argocd
+spec:
+  description: KiranaMart services (backend + web portals)
+  sourceRepos:
+    - https://github.com/KIRANAMART/qc-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: kiranamart-*
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - { group: "", kind: Service }
+    - { group: "", kind: ConfigMap }
+    - { group: apps, kind: Deployment }
+    - { group: batch, kind: Job }
+    - { group: networking.k8s.io, kind: Ingress }

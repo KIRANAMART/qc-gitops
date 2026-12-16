@@ -1,0 +1,41 @@
+# Defaults for every environment. envs/<env>/qc-customer-web/values.yaml overrides them.
+global:
+  env: dev
+  domain: ""          # from envs/<env>/env.yaml through the ApplicationSet
+
+image:
+  repository: ghcr.io/kiranamart/qc-customer-web
+  tag: ""             # full commit SHA (KAN-28 image pipeline); never "latest"
+
+imagePullSecrets: []  # GHCR packages are public; add a pull secret if they become private
+
+podSecurityContext:
+  runAsUser: 1000     # "node" user in the image
+  runAsGroup: 1000
+  fsGroup: 1000
+
+# Plain (non-secret) env for all components. Values go through tpl, so
+# {{ .Values.global.domain }} works.
+env:
+  APP_ENV: "{{ .Values.global.env }}"
+  SITE_URL: "https://shop.{{ .Values.global.domain }}"
+  SITE_INDEXING: "false" # only prod is indexed
+  CUSTOMER_API_URL: http://qc-backend-api:8000
+# Secrets (session secret, API keys) come from this Secret: External Secrets Operator later, kubectl now.
+envFromSecret: qc-customer-web-env
+
+components:
+  web:
+    enabled: true
+    replicas: 1
+    port: 3000
+    probes:
+      liveness: /api/health
+      readiness: /api/health
+    ingress:
+      enabled: true
+      className: traefik
+      subdomain: shop
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 512Mi }
