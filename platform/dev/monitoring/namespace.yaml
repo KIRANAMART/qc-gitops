@@ -1,0 +1,8 @@
+# KAN-40: namespace for the Grafana Alloy agent (apps/monitoring.yaml).
+# The SealedSecret grafana-cloud (platform/dev/sealed/grafana-cloud.sealed.yaml) lives here too.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    kiranamart.io/env: dev
