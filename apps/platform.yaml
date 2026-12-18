@@ -53,7 +53,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://bitnami-labs.github.io/sealed-secrets
+    repoURL: https://bitnami.github.io/sealed-secrets   # official chart repo (README)
     chart: sealed-secrets
     targetRevision: 2.22.0   # controller 0.41.2; use the same kubeseal version on your laptop
     helm:
