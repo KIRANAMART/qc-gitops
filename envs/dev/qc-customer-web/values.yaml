@@ -1,4 +1,6 @@
 # dev overrides for qc-customer-web. Deploy = change image.tag here (PR), Argo CD syncs within ~1-2 minutes.
 # Rollback = git revert of that commit.
 image:
-  tag: fbdb9a277bcdceef5fb013821e466ef6ac3e8ee4   # qc-customer-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-customer-web:<sha>
+  # qc-customer-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-customer-web:<sha>
+  # as a multi-arch (amd64 + arm64) index since KAN-47 (the dev node is ARM).
+  tag: b71412f11a33a93c0d55cb04241d8b2ab7a6e4b2
