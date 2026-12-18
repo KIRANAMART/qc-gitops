@@ -11,7 +11,7 @@ metadata:
   labels:
     {{- include "kiranamart-lib.labels" (dict "ctx" . "component" "migrate") | nindent 4 }}
 spec:
-  backoffLimit: 1
+  backoffLimit: 2
   activeDeadlineSeconds: 600
   template:
     metadata:
@@ -26,7 +26,14 @@ spec:
       containers:
         - name: migrate
           image: {{ include "kiranamart-lib.image" . }}
-          command: ["php", "artisan", "migrate", "--force"]
+          # Wait up to ~60s for PostgreSQL first: on k3s a new pod is refused by the NetworkPolicy for a
+          # few seconds (KAN-36 lesson), and on a fresh cluster the database may still be starting.
+          command:
+            - sh
+            - -c
+            - |
+              for i in $(seq 1 30); do php artisan db:show >/dev/null 2>&1 && break; echo "waiting for database ($i)"; sleep 2; done
+              exec php artisan migrate --force
           {{- include "kiranamart-lib.envBlock" (dict "ctx" . "c" dict) | nindent 10 }}
           securityContext:
             {{- include "kiranamart-lib.containerSecurity" . | nindent 12 }}

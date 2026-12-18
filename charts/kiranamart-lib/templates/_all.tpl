@@ -32,6 +32,20 @@ env:
     value: {{ tpl (toString $v) $ctx | quote }}
 {{- end }}
 {{- end }}
+{{- /* secretEnv: NAME -> {secret, key}. Reads one key of an existing Secret (e.g. the DB password
+       from postgres-credentials), so the same value is never sealed twice. */}}
+{{- with $ctx.Values.secretEnv }}
+{{- if not $env }}
+env:
+{{- end }}
+{{- range $k, $v := . }}
+  - name: {{ $k }}
+    valueFrom:
+      secretKeyRef:
+        name: {{ $v.secret }}
+        key: {{ $v.key }}
+{{- end }}
+{{- end }}
 {{- if $ctx.Values.envFromSecret }}
 envFrom:
   # Created by External Secrets Operator (later) or by hand; optional so the pod starts without it.
@@ -139,8 +153,18 @@ metadata:
   name: {{ include "kiranamart-lib.fullname" .ctx }}-{{ .component }}
   labels:
     {{- include "kiranamart-lib.labels" . | nindent 4 }}
+  {{- with .c.ingress.clusterIssuer }}
+  annotations:
+    # cert-manager (KAN-35) gets a Let's Encrypt certificate for the host.
+    cert-manager.io/cluster-issuer: {{ . }}
+  {{- end }}
 spec:
   ingressClassName: {{ .c.ingress.className | default "traefik" }}
+  {{- if .c.ingress.clusterIssuer }}
+  tls:
+    - hosts: [{{ $host }}]
+      secretName: {{ include "kiranamart-lib.fullname" .ctx }}-{{ .component }}-tls
+  {{- end }}
   rules:
     - host: {{ $host }}
       http:
