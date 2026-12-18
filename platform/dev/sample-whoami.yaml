@@ -1,0 +1,69 @@
+# Sample app for the KAN-35 check: https://whoami.<domain> must open with a valid certificate.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-whoami
+  namespace: kiranamart-dev
+  labels: { app.kubernetes.io/name: sample-whoami }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: sample-whoami }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: sample-whoami }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.12.0
+          args: ["--port", "8080"]
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-whoami
+  namespace: kiranamart-dev
+spec:
+  selector: { app.kubernetes.io/name: sample-whoami }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sample-whoami
+  namespace: kiranamart-dev
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [whoami.130-210-93-66.sslip.io]
+      secretName: sample-whoami-tls
+  rules:
+    - host: whoami.130-210-93-66.sslip.io   # same domain as envs/dev/env.yaml
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sample-whoami
+                port: { name: http }

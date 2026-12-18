@@ -3,10 +3,16 @@ kind: Ingress
 metadata:
   name: argocd-server
   namespace: argocd
+  annotations:
+    # Let's Encrypt certificate from cert-manager (KAN-35). Until cert-manager runs, Traefik serves its default cert.
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts: [argocd.130-210-93-66.sslip.io]
+      secretName: argocd-server-tls
   rules:
-    - host: argocd.dev.kiranamart.example   # same host as "url" in argocd-cm.yaml
+    - host: argocd.130-210-93-66.sslip.io   # same host as "url" in argocd-cm.yaml
       http:
         paths:
           - path: /

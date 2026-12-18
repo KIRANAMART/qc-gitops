@@ -1,0 +1,102 @@
+# KAN-35: cluster add-ons for the k3s dev node. k3s already brings Traefik (ingress) and metrics-server.
+#   cert-manager   -> free Let's Encrypt certificates for every Ingress (HTTP-01 through Traefik)
+#   sealed-secrets -> secrets live in Git only encrypted (SealedSecret); the key stays in the cluster
+#   platform-dev   -> platform/dev: ClusterIssuers, namespace limits, sample app, sealed secrets
+# Version bump = change targetRevision here (read the upgrade notes first).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: v1.21.4
+    helm:
+      valuesObject:
+        crds:
+          enabled: true
+          keep: true          # deleting the app never deletes certificates
+        resources:
+          requests: { cpu: 20m, memory: 64Mi }
+          limits: { memory: 256Mi }
+        webhook:
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+        cainjector:
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sealed-secrets
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  source:
+    repoURL: https://bitnami-labs.github.io/sealed-secrets
+    chart: sealed-secrets
+    targetRevision: 2.22.0   # controller 0.41.2; use the same kubeseal version on your laptop
+    helm:
+      valuesObject:
+        # Default name/namespace that kubeseal looks for, so no extra flags are needed.
+        fullnameOverride: sealed-secrets-controller
+        resources:
+          requests: { cpu: 10m, memory: 32Mi }
+          limits: { memory: 128Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-dev
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/KIRANAMART/qc-gitops.git
+    targetRevision: main
+    path: platform/dev
+    directory:
+      recurse: true   # includes platform/dev/sealed/
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kiranamart-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true   # ClusterIssuer/SealedSecret CRDs arrive with the apps above
+    retry:
+      limit: 10
+      backoff: { duration: 15s, factor: 2, maxDuration: 3m }

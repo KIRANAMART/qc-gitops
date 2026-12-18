@@ -4,7 +4,7 @@ metadata:
   name: argocd-cm
 data:
   # Public URL of the UI (Cloudflare -> Traefik). Change with the real domain.
-  url: https://argocd.dev.kiranamart.example
+  url: https://argocd.130-210-93-66.sslip.io
   # No local admin user: the UI and CLI need GitHub login (Dex).
   admin.enabled: "false"
   # Check Git every 60s (+ up to 15s jitter) so a values change syncs well inside 3 minutes.
