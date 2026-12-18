@@ -56,6 +56,9 @@ spec:
               command: ["sh", "-ec"]
               args:
                 - |
+                  # k3s applies NetworkPolicy to a NEW pod a few seconds after it starts
+                  # (kube-router sync); until then connections are refused. Wait up to 2 min.
+                  i=0; until pg_isready -q -h postgres -t 2; do i=$((i+1)); [ $i -lt 40 ] || { echo "postgres not reachable"; exit 1; }; sleep 3; done
                   f="/backup/qc_backend-$(date -u +%Y%m%dT%H%M%SZ).dump"
                   pg_dump -h postgres -U postgres -d qc_backend -Fc -f "$f"
                   pg_restore --list "$f" > /dev/null   # the file is a readable archive
@@ -146,6 +149,9 @@ spec:
               args:
                 - |
                   export PGHOST=postgres PGUSER=postgres
+                  # k3s applies NetworkPolicy to a NEW pod a few seconds after it starts
+                  # (kube-router sync); until then connections are refused. Wait up to 2 min.
+                  i=0; until pg_isready -q -t 2; do i=$((i+1)); [ $i -lt 40 ] || { echo "postgres not reachable"; exit 1; }; sleep 3; done
                   dropdb --if-exists restore_check
                   createdb restore_check
                   pg_restore --no-owner --no-privileges --exit-on-error -d restore_check /backup/latest.dump
