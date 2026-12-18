@@ -8,3 +8,10 @@ image:
 # KAN-47: PreSync job "php artisan migrate --force" against the dev PostgreSQL (KAN-36).
 migrations:
   enabled: true
+
+# KAN-39: on dev, api.<domain> enters through Kong (platform/dev/kong/), so the chart's own
+# ingress is off. Kong forwards to the Service qc-backend-api:8000.
+components:
+  api:
+    ingress:
+      enabled: false

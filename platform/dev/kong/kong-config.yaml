@@ -1,0 +1,76 @@
+# KAN-39: Kong OSS declarative config (DB-less). Every request to https://api.<domain> enters here.
+# After changing kong.yaml, bump "kiranamart.dev/config-version" in the Deployment
+# (platform/dev/kong/kong.yaml) so the pod restarts and loads it. Docs: docs/kong.md
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kong-config
+  namespace: kiranamart-dev
+data:
+  kong.yaml: |
+    _format_version: "3.0"
+    _transform: true
+
+    services:
+      # The Laravel API (KAN-47). One backend serves every app group (doc 04).
+      - name: qc-backend
+        url: http://qc-backend-api.kiranamart-dev.svc.cluster.local:8000
+        connect_timeout: 5000
+        read_timeout: 60000
+        write_timeout: 60000
+        retries: 1
+        routes:
+          - name: admin-v1
+            paths: [/admin/v1]
+            strip_path: false
+            preserve_host: true
+          - name: customer-v1
+            paths: [/customer/v1]
+            strip_path: false
+            preserve_host: true
+          - name: vendor-v1
+            paths: [/vendor/v1]
+            strip_path: false
+            preserve_host: true
+          # /health, /ready, /horizon and anything else of the backend (longer paths above win).
+          - name: backend-other
+            paths: [/]
+            strip_path: false
+            preserve_host: true
+        plugins:
+          # Coarse per-client limit at the edge. Finer per-route limits stay in Laravel (KAN-72).
+          - name: rate-limiting
+            config:
+              minute: 600
+              limit_by: ip
+              policy: local          # one Kong pod on dev; redis policy when there are more
+              fault_tolerant: true
+              hide_client_headers: false
+
+      # Test route for the 429 check (AC2): answered by Kong itself, 5 requests per minute.
+      #   for i in $(seq 1 7); do curl -s -o /dev/null -w '%{http_code}\n' https://api.<domain>/gateway/rate-limit-test; done
+      - name: gateway-test
+        url: http://127.0.0.1:65535     # never called: request-termination answers first
+        routes:
+          - name: rate-limit-test
+            paths: [/gateway/rate-limit-test]
+            strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 5
+              limit_by: ip
+              policy: local
+          - name: request-termination
+            config:
+              status_code: 200
+              message: "ok: Kong rate limit test route (5 per minute)"
+
+    plugins:
+      # Global: every response carries X-Request-Id (AC3). A safe incoming id is kept, the backend
+      # (AssignRequestId) reuses it, so Kong, Laravel logs and problem+json show the same id.
+      - name: correlation-id
+        config:
+          header_name: X-Request-Id
+          generator: uuid
+          echo_downstream: true
