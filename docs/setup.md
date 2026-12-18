@@ -1,57 +1,64 @@
-# Argo CD setup on the k3s dev cluster (KAN-38)
+# Argo CD setup on the k3s dev cluster (KAN-38, KAN-35)
 
-Run once, after the k3s node exists (KAN-35) and `kubectl get nodes` works from your laptop.
-Ek baar chalana hai, jab k3s cluster ban jaye aur `kubectl` kaam kare.
+Run once, after the k3s node exists and `kubectl get nodes` works from your laptop through the SSH tunnel
+(qc-infra-terraform `docs/k3s.md`). Ek baar chalana hai, jab k3s cluster ban jaye aur `kubectl` kaam kare.
 
-## 1. GitHub OAuth app (for Argo CD login)
+## 1. Domain (free, until a real domain is bought)
+The apply run summary in qc-infra-terraform shows `dev domain`, e.g. `140-1-2-3.sslip.io` (sslip.io resolves
+`anything.140-1-2-3.sslip.io` to 140.1.2.3; Let's Encrypt issues real certificates for it).
+Replace the placeholder in all files with one command, then open a PR with the change:
+```bash
+cd /var/www/html/kiranamart/qc-gitops
+D=140-1-2-3.sslip.io   # your dev domain
+grep -rl 'dev.kiranamart.example' envs bootstrap platform | xargs sed -i "s/dev\.kiranamart\.example/$D/g"
+git diff --stat   # env.yaml, argocd-cm.yaml, ingress.yaml, sample-whoami.yaml
+```
+Hosts become `argocd.<D>`, `whoami.<D>`, `admin.<D>`, `shop.<D>`, `vendor.<D>`, `api.<D>`.
+With a real domain later: same command with the new domain, plus Cloudflare DNS records (qc-infra-terraform `DNS_RECORDS_DEV`).
+
+## 2. GitHub OAuth app (for Argo CD login)
 GitHub > KIRANAMART org > Settings > Developer settings > OAuth Apps > New OAuth App
-- Homepage URL: `https://argocd.dev.<domain>`
-- Authorization callback URL: `https://argocd.dev.<domain>/api/dex/callback`
+- Homepage URL: `https://argocd.<D>`
+- Authorization callback URL: `https://argocd.<D>/api/dex/callback`
 Copy the Client ID, generate a Client secret. If the org restricts third-party apps, approve the app
 (Org > Settings > Third-party access).
 
-## 2. Domain
-Until the real domain exists, replace `dev.kiranamart.example` in these 3 files with your domain
-(or use `<node-ip>.nip.io` for a quick test, e.g. `dev.140.1.2.3.nip.io`):
-`envs/dev/env.yaml`, `bootstrap/argocd/argocd-cm.yaml` (url), `bootstrap/argocd/ingress.yaml` (host).
-DNS: `*.dev` A record to the k3s node IP (qc-infra-terraform `DNS_RECORDS_DEV`), Cloudflare proxied (TLS).
-
-## 3. Install Argo CD + GitHub login secret
+## 3. Install Argo CD, then the app of apps
 ```bash
-cd /var/www/html/kiranamart/qc-gitops
 kubectl apply --server-side -k bootstrap/argocd
-kubectl -n argocd create secret generic argocd-dex-github \
-  --from-literal=clientID='<client id>' --from-literal=clientSecret='<client secret>'
-kubectl -n argocd label secret argocd-dex-github app.kubernetes.io/part-of=argocd
-kubectl -n argocd rollout restart deploy/argocd-dex-server deploy/argocd-server
 kubectl -n argocd rollout status deploy/argocd-server
-```
-
-## 4. App of apps (one time). From here on Git is the source of truth
-```bash
 kubectl apply -f bootstrap/root-app.yaml
-kubectl -n argocd get applications   # root, argocd, qc-backend-dev, qc-admin-web-dev, ...
+kubectl -n argocd get applications   # root, argocd, cert-manager, sealed-secrets, platform-dev, qc-*-dev
 ```
+From here on Git is the source of truth. cert-manager and Sealed Secrets install first, then `platform-dev`.
 
-## 5. App secrets (until External Secrets Operator)
+## 4. GitHub login secret, sealed (needs kubeseal, docs/secrets.md)
 ```bash
-kubectl create ns kiranamart-dev --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n kiranamart-dev create secret generic qc-admin-web-env \
-  --from-literal=AUTH_SESSION_SECRET="$(openssl rand -base64 48)" \
-  --from-literal=MOCK_ADMIN_EMAIL='...' --from-literal=MOCK_ADMIN_PHONE='...' --from-literal=MOCK_ADMIN_PASSWORD='...'
-kubectl -n kiranamart-dev create secret generic qc-backend-env \
-  --from-literal=APP_KEY="base64:$(openssl rand -base64 32)" --from-literal=DB_HOST=... --from-literal=DB_PASSWORD=...
+read -rp 'client id: ' CID; read -rsp 'client secret: ' CS; echo
+kubectl create secret generic argocd-dex-github -n argocd \
+  --from-literal=clientID="$CID" --from-literal=clientSecret="$CS" --dry-run=client -o yaml \
+  | kubectl label --local -f - app.kubernetes.io/part-of=argocd -o yaml \
+  | kubeseal -o yaml > platform/dev/sealed/argocd-dex-github.sealed.yaml
+unset CID CS
 ```
+Commit it in a PR. After merge Argo CD creates the Secret; then
+`kubectl -n argocd rollout restart deploy/argocd-dex-server deploy/argocd-server`.
+Until then use the CLI without the UI: `argocd app list --core`.
+
+## 5. App secrets
+Same way (docs/secrets.md): `qc-admin-web-env`, `qc-backend-env` in namespace `kiranamart-dev`, files in `platform/dev/sealed/`.
 
 ## 6. Optional: instant sync with a GitHub webhook
-qc-gitops > Settings > Webhooks > Add: `https://argocd.dev.<domain>/api/webhook`, content type JSON, push events.
+qc-gitops > Settings > Webhooks > Add: `https://argocd.<D>/api/webhook`, content type JSON, push events.
 Without it Argo CD polls every 60-75 s.
 
 ## Checks (acceptance criteria)
 | AC | How to check |
 |---|---|
 | Image tag change syncs in < 3 min | Change `image.tag` in `envs/dev/qc-admin-web/values.yaml`, merge, then `kubectl -n kiranamart-dev get deploy qc-admin-web-web -o jsonpath='{..image}'` within 3 min |
-| UI needs GitHub login | Open `https://argocd.dev.<domain>`: only "Log in via GitHub"; no admin user (`admin.enabled: false`) |
+| (KAN-35) Sample app over HTTPS | `curl -sv https://whoami.<D>/ 2>&1 \| grep -E 'issuer\|HTTP/'`: issuer Let's Encrypt, HTTP 200 (`kubectl -n kiranamart-dev get certificate` shows READY True) |
+| (KAN-35) Secrets in Git encrypted | `platform/dev/sealed/` holds only `kind: SealedSecret`; `scripts/validate.sh` fails on a plain Secret |
+| UI needs GitHub login | Open `https://argocd.<D>`: only "Log in via GitHub"; no admin user (`admin.enabled: false`) |
 | Manual kubectl changes are reverted | `kubectl -n kiranamart-dev scale deploy qc-admin-web-web --replicas=3`; within seconds Argo CD sets it back to 1 (selfHeal) |
 
 ## Emergency access without GitHub

@@ -3,26 +3,27 @@
 GitOps repo for Argo CD: Helm values per environment (dev, staging, prod) and gateway (Kong) config. What is in this repo is what runs in the cluster.
 
 ## Status
-KAN-38 (OPS-1) added the layout: Argo CD bootstrap (v3.6.6, GitHub login via Dex, no admin user), app of apps, ApplicationSet "services" (matrix of `envs/*/env.yaml` x `envs/<env>/*/`), library chart `kiranamart-lib` + one chart per service, dev values. Cluster setup steps: docs/setup.md. Staging/prod envs and Argo Rollouts canary come later.
+KAN-38 (OPS-1) added the layout: Argo CD bootstrap (v3.6.6, GitHub login via Dex, no admin user), app of apps, ApplicationSet "services" (matrix of `envs/*/env.yaml` x `envs/<env>/*/`), library chart `kiranamart-lib` + one chart per service, dev values. KAN-35 added cluster add-ons in `apps/platform.yaml` (cert-manager v1.21.4 with Let's Encrypt ClusterIssuers, Sealed Secrets chart 2.22.0, app `platform-dev` = `platform/dev`: namespace limits, sample whoami app, `sealed/` for SealedSecrets). Dev domain until a real one: `<node-ip-dashed>.sslip.io`. Cluster setup steps: docs/setup.md, secrets: docs/secrets.md. Staging/prod envs and Argo Rollouts canary come later.
 
 ## Commands
 | Task | Command |
 |---|---|
 | **Tests / validate** | `scripts/validate.sh` (helm lint --strict, helm template + kubeconform, kustomize build of bootstrap/argocd) |
 | Render one service | `helm dependency build charts/qc-admin-web && helm template qc-admin-web charts/qc-admin-web -f envs/dev/qc-admin-web/values.yaml --set global.domain=dev.kiranamart.example` |
+| Seal a secret | `kubectl create secret generic X -n NS --from-literal=K=V --dry-run=client -o yaml \| kubeseal -o yaml > platform/dev/sealed/X.sealed.yaml` (docs/secrets.md) |
 | Render Argo CD install | `kubectl kustomize bootstrap/argocd` |
 
 CI (`pr-checks.yml`): governance, security, "GitOps (helm lint, kubeconform)".
 
 ## Structure
 - Add a service: `charts/<service>/` (depends on `kiranamart-lib`, `templates/all.yaml` includes it) + `envs/<env>/<service>/values.yaml`. Add an environment: `envs/<env>/env.yaml`.
-- Deploy = PR that changes `image.tag` (full commit SHA). Secrets: `envFromSecret` names a Secret made by External Secrets Operator (later) or kubectl, never in Git.
+- Deploy = PR that changes `image.tag` (full commit SHA). Secrets: `envFromSecret` names a Secret that comes from a SealedSecret in `platform/dev/sealed/` (KAN-35); a plain Secret is never in Git (`validate.sh` fails on one).
 
 ## Rules
 - dev deploys automatically after merge; staging by PR promotion; prod needs approval and uses canary (Argo Rollouts).
 - **Rollback = `git revert`** of the change here. Never `kubectl edit` in a cluster.
 - Image tags are immutable (commit SHA), never `latest`.
-- No secrets here; External Secrets Operator pulls them from AWS Secrets Manager.
+- No plain secrets here: only SealedSecrets (Phase 1). External Secrets Operator + a cloud secret store come with AWS (Build Phase 3).
 
 ## How we work (all KiranaMart repos)
 - Every change starts from a Jira ticket in project **KAN** (kiranamartshop.atlassian.net).

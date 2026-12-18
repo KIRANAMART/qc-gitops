@@ -13,6 +13,7 @@ charts/kiranamart-lib/ shared Helm templates (Deployment, Service, Ingress, secu
 charts/<service>/      one Helm chart per service (qc-backend, qc-admin-web, qc-customer-web, qc-vendor-web)
 envs/<env>/env.yaml    environment settings (namespace, cluster, domain)
 envs/<env>/<service>/values.yaml  per-environment values; image.tag = commit SHA
+platform/dev/          cluster add-on config (KAN-35): Let's Encrypt issuers, limits, sample app, sealed/ secrets
 scripts/validate.sh    helm lint + kubeconform + kustomize (CI runs the same)
 ```
 Flow: image pipeline pushes `ghcr.io/kiranamart/<repo>:<sha>` -> PR here changes `image.tag` -> merge -> Argo CD syncs (auto in dev).

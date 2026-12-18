@@ -1,0 +1,24 @@
+# Every container in kiranamart-dev gets requests/limits, even if a chart forgets them,
+# so one service can't take the whole node (12 GB, 2 OCPU).
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+  namespace: kiranamart-dev
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 64Mi }
+      default: { memory: 512Mi }
+      max: { memory: 2Gi }
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: dev-quota
+  namespace: kiranamart-dev
+spec:
+  hard:
+    requests.memory: 6Gi
+    limits.memory: 9Gi
+    pods: "40"

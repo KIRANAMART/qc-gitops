@@ -44,4 +44,10 @@ echo "== Argo CD bootstrap + apps =="
 "${KUSTOMIZE[@]}" bootstrap/argocd | "${KUBECONFORM[@]}" -skip CustomResourceDefinition - || fail=1
 "${KUBECONFORM[@]}" bootstrap/root-app.yaml apps/ || fail=1
 
+echo "== platform (cluster add-on config, KAN-35) =="
+"${KUBECONFORM[@]}" platform/ || fail=1
+if grep -rlE '^kind: *Secret *$' platform/ envs/ apps/ bootstrap/; then
+  echo "FAIL plain Secret in Git; commit a SealedSecret instead (docs/secrets.md)"; fail=1
+fi
+
 [[ $fail -eq 0 ]] && echo "OK: all checks passed" || { echo "Validation failed"; exit 1; }

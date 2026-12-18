@@ -1,0 +1,31 @@
+# Free Let's Encrypt certificates. An Ingress asks for one with the annotation
+#   cert-manager.io/cluster-issuer: letsencrypt-prod
+# plus a tls: block. Use letsencrypt-staging while testing (higher rate limits, untrusted cert).
+# HTTP-01 needs port 80 open (VCN security list) and a DNS name: <ip-dashed>.sslip.io until the real domain.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-staging-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
