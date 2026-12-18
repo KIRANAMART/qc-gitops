@@ -21,24 +21,27 @@ spec:
           - git:
               repoURL: https://github.com/KIRANAMART/qc-gitops.git
               revision: main
+              # Prefix so these path params don't clash with the env.yaml file's own .path above
+              # (without it every app was named "dev-dev").
+              pathParamPrefix: svc
               directories:
                 - path: "envs/{{ .env }}/*"
   template:
     metadata:
-      name: "{{ .path.basename }}-{{ .env }}"
+      name: "{{ .svc.path.basename }}-{{ .env }}"
       labels:
         kiranamart.io/env: "{{ .env }}"
-        kiranamart.io/service: "{{ .path.basename }}"
+        kiranamart.io/service: "{{ .svc.path.basename }}"
     spec:
       project: kiranamart
       source:
         repoURL: https://github.com/KIRANAMART/qc-gitops.git
         targetRevision: main
-        path: "charts/{{ .path.basename }}"
+        path: "charts/{{ .svc.path.basename }}"
         helm:
-          releaseName: "{{ .path.basename }}"
+          releaseName: "{{ .svc.path.basename }}"
           valueFiles:
-            - "../../{{ .path.path }}/values.yaml"
+            - "../../{{ .svc.path.path }}/values.yaml"
           parameters:
             - name: global.env
               value: "{{ .env }}"
