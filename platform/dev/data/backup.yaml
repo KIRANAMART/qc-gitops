@@ -1,0 +1,168 @@
+# KAN-36: nightly PostgreSQL backup to OCI Object Storage + weekly automatic restore test.
+#   postgres-backup        03:00 IST daily: pg_dump (custom format) -> rclone -> bucket kiranamart-dev-backups/postgres/
+#                          files older than 14 days are deleted (Always Free: 20 GB total).
+#   postgres-restore-check 04:00 IST Sunday: downloads the newest dump, restores it into a scratch
+#                          database restore_check, prints PostGIS version + tables, drops it. Job fails = restore broken.
+# Run now:  kubectl -n kiranamart-dev create job --from=cronjob/postgres-backup backup-now
+# Secret object-storage-s3 (SealedSecret): AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (OCI Customer Secret Key)
+#   and S3_ENDPOINT (https://<namespace>.compat.objectstorage.ap-mumbai-1.oraclecloud.com).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rclone-oci
+  namespace: kiranamart-dev
+data:
+  # rclone remote "oci:" from env vars, no config file. ENV_AUTH reads AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY.
+  RCLONE_CONFIG_OCI_TYPE: s3
+  RCLONE_CONFIG_OCI_PROVIDER: Other
+  RCLONE_CONFIG_OCI_ENV_AUTH: "true"
+  RCLONE_CONFIG_OCI_REGION: ap-mumbai-1
+  RCLONE_CONFIG_OCI_FORCE_PATH_STYLE: "true"
+  RCLONE_CONFIG_OCI_NO_CHECK_BUCKET: "true"
+  RCLONE_CONFIG: /tmp/rclone.conf      # not created; avoids writing to $HOME as a non-root user
+  RCLONE_CACHE_DIR: /tmp/rclone-cache
+  BACKUP_REMOTE: oci:kiranamart-dev-backups/postgres
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: kiranamart-dev
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Kolkata
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: postgres-backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: dump
+              image: imresamu/postgis:17-3.6.1-trixie
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  f="/backup/qc_backend-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  pg_dump -h postgres -U postgres -d qc_backend -Fc -f "$f"
+                  pg_restore --list "$f" > /dev/null   # the file is a readable archive
+                  ls -l /backup
+              env:
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          containers:
+            - name: upload
+              image: rclone/rclone:1.76.1
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  export RCLONE_CONFIG_OCI_ENDPOINT="$S3_ENDPOINT"
+                  rclone copy /backup "$BACKUP_REMOTE"
+                  rclone delete --min-age 14d "$BACKUP_REMOTE"
+                  rclone lsl "$BACKUP_REMOTE"
+              envFrom:
+                - configMapRef: { name: rclone-oci }
+                - secretRef: { name: object-storage-s3 }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              emptyDir: { sizeLimit: 2Gi }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-restore-check
+  namespace: kiranamart-dev
+spec:
+  schedule: "0 4 * * 0"
+  timeZone: Asia/Kolkata
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: postgres-restore-check }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
+          initContainers:
+            - name: download
+              image: rclone/rclone:1.76.1
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  export RCLONE_CONFIG_OCI_ENDPOINT="$S3_ENDPOINT"
+                  latest=$(rclone lsf --files-only "$BACKUP_REMOTE" | sort | tail -n 1)
+                  [ -n "$latest" ] || { echo "no backup found in $BACKUP_REMOTE"; exit 1; }
+                  echo "newest backup: $latest"
+                  rclone copyto "$BACKUP_REMOTE/$latest" /backup/latest.dump
+              envFrom:
+                - configMapRef: { name: rclone-oci }
+                - secretRef: { name: object-storage-s3 }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          containers:
+            - name: restore
+              image: imresamu/postgis:17-3.6.1-trixie
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  export PGHOST=postgres PGUSER=postgres
+                  dropdb --if-exists restore_check
+                  createdb restore_check
+                  pg_restore --no-owner --no-privileges --exit-on-error -d restore_check /backup/latest.dump
+                  psql -v ON_ERROR_STOP=1 -d restore_check -c 'ANALYZE' \
+                    -c 'SELECT postgis_full_version()' \
+                    -c 'SELECT schemaname, relname, n_live_tup FROM pg_stat_user_tables ORDER BY 1, 2'
+                  dropdb restore_check
+                  echo "RESTORE OK"
+              env:
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              emptyDir: { sizeLimit: 2Gi }

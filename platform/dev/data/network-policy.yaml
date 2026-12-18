@@ -1,0 +1,17 @@
+# KAN-36: only pods in kiranamart-dev may open connections to PostgreSQL and Redis
+# (k3s enforces NetworkPolicy with its built-in kube-router). Services are ClusterIP only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data-services-same-namespace
+  namespace: kiranamart-dev
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/part-of: kiranamart-data }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}   # any pod in this namespace
+      ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 6379 }
