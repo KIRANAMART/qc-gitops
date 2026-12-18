@@ -3,7 +3,7 @@
 image:
   # qc-backend main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-backend:<sha>
   # as a multi-arch (amd64 + arm64) index since KAN-47 (the dev node is ARM).
-  tag: a45a0a316a79fe0e35e072b2ed610ca5dfb4aecf
+  tag: bd1533fa59f266a2079c62e5c7c5039bfa92114c
 
 # KAN-47: PreSync job "php artisan migrate --force" against the dev PostgreSQL (KAN-36).
 migrations:
