@@ -17,10 +17,31 @@ podSecurityContext:
 # Plain (non-secret) env. Secrets (APP_KEY, DB_PASSWORD, REDIS_PASSWORD, ...) come from envFromSecret.
 env:
   APP_ENV: "{{ .Values.global.env }}"
+  APP_DEBUG: "false"
   APP_URL: "https://api.{{ .Values.global.domain }}"
   LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  # PostgreSQL + Redis from KAN-36 (platform/dev/data, same namespace)
   DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: qc_backend
+  DB_USERNAME: qc_app
+  REDIS_CLIENT: phpredis
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
   QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  CACHE_LIMITER_STORE: redis   # rate limit counters (KAN-72)
+  SESSION_DRIVER: array        # stateless API: no session table
+  OUTBOX_DRIVER: log           # sqs once AWS exists (KAN-45)
+  MAIL_MAILER: log
+# Values read from Secrets that already exist (KAN-36 sealed secrets), so nothing is sealed twice.
+secretEnv:
+  DB_PASSWORD: { secret: postgres-credentials, key: APP_DB_PASSWORD }
+  REDIS_PASSWORD: { secret: redis-credentials, key: REDIS_PASSWORD }
+# Own secrets of the backend (SealedSecret platform/<env>/sealed/qc-backend-env.sealed.yaml):
+# APP_KEY, and optionally HORIZON_ADMIN_USER + HORIZON_ADMIN_PASSWORD_HASH (bcrypt) for /horizon.
 envFromSecret: qc-backend-env
 
 # PreSync job "php artisan migrate --force". Switch on once the environment has its database.
@@ -39,6 +60,7 @@ components:
       enabled: true
       className: traefik
       subdomain: api
+      clusterIssuer: letsencrypt-prod   # HTTPS via cert-manager (KAN-35)
     resources:
       requests: { cpu: 100m, memory: 256Mi }
       limits: { memory: 768Mi }
@@ -50,3 +72,10 @@ components:
     resources:
       requests: { cpu: 50m, memory: 192Mi }
       limits: { memory: 512Mi }
+  scheduler:
+    enabled: true
+    replicas: 1   # exactly one: runs the outbox dispatcher every 10 s and the daily prune (KAN-45)
+    command: ["php", "artisan", "schedule:work"]
+    resources:
+      requests: { cpu: 20m, memory: 128Mi }
+      limits: { memory: 256Mi }

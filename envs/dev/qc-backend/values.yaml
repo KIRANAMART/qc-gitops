@@ -1,7 +1,10 @@
 # dev overrides for qc-backend. Deploy = change image.tag here (PR), Argo CD syncs within ~1-2 minutes.
 # Rollback = git revert of that commit.
 image:
-  tag: 36ea7479f11fc06bd9a45127de9f85dc32e51288   # qc-backend main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-backend:<sha>
+  # qc-backend main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-backend:<sha>
+  # as a multi-arch (amd64 + arm64) index since KAN-47 (the dev node is ARM).
+  tag: a45a0a316a79fe0e35e072b2ed610ca5dfb4aecf
 
+# KAN-47: PreSync job "php artisan migrate --force" against the dev PostgreSQL (KAN-36).
 migrations:
-  enabled: false   # true once dev PostgreSQL exists
+  enabled: true
