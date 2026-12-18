@@ -9,10 +9,10 @@ metadata:
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [argocd.dev.kiranamart.example]
+    - hosts: [argocd.130-210-93-66.sslip.io]
       secretName: argocd-server-tls
   rules:
-    - host: argocd.dev.kiranamart.example   # same host as "url" in argocd-cm.yaml
+    - host: argocd.130-210-93-66.sslip.io   # same host as "url" in argocd-cm.yaml
       http:
         paths:
           - path: /

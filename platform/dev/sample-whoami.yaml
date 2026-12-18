@@ -55,10 +55,10 @@ metadata:
 spec:
   ingressClassName: traefik
   tls:
-    - hosts: [whoami.dev.kiranamart.example]
+    - hosts: [whoami.130-210-93-66.sslip.io]
       secretName: sample-whoami-tls
   rules:
-    - host: whoami.dev.kiranamart.example   # same domain as envs/dev/env.yaml
+    - host: whoami.130-210-93-66.sslip.io   # same domain as envs/dev/env.yaml
       http:
         paths:
           - path: /
