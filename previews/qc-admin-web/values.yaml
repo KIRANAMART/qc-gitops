@@ -1,0 +1,30 @@
+# KAN-30: values for qc-admin-web PR previews (apps/previews.yaml). Not under envs/, so the
+# "services" ApplicationSet ignores this folder. image.tag, host and namespace come from the
+# pull request generator (head SHA, admin-pr-<N>.<domain>, kiranamart-preview-admin-pr-<N>).
+
+# Preview pods talk to the dev backend in kiranamart-dev (no backend per PR: scope out).
+env:
+  ADMIN_API_URL: http://qc-backend-api.kiranamart-dev.svc:8000
+
+# The preview app owns its namespace, so closing the PR deletes everything in it.
+# Quota keeps a preview small on the shared 12 GB dev node (1 pod + 1 during a rollout).
+ownNamespace:
+  enabled: true
+  quota:
+    requests.memory: 512Mi
+    limits.memory: 1Gi
+    pods: "3"
+
+# Session secret + mock login for previews. Sealed ONCE with --scope cluster-wide, because each PR
+# has its own namespace (steps: docs/previews.md). Until it is filled, the preview starts but
+# login fails (AUTH_SESSION_SECRET missing).
+sealedEnv: {}
+
+components:
+  web:
+    replicas: 1
+    ingress:
+      subdomain: admin-pr-0   # replaced per PR by the ApplicationSet: admin-pr-<number>
+    resources:
+      requests: { cpu: 20m, memory: 128Mi }
+      limits: { memory: 384Mi }

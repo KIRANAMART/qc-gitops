@@ -1,0 +1,75 @@
+# KAN-30: a temporary preview of a web app for every open pull request.
+#   PR opened  -> preview.yml in the app repo pushes ghcr.io/kiranamart/<app>:<head SHA> and posts the URL
+#              -> this ApplicationSet creates Application "<app>-pr-<N>" in namespace
+#                 kiranamart-preview-<short>-pr-<N>, host https://<short>-pr-<N>.<domain>
+#   new commit -> head SHA changes -> new image tag -> Argo CD rolls the preview
+#   PR closed  -> the Application disappears from the generator -> Argo CD deletes it with all its
+#                 resources, including the Namespace (the chart owns it, ownNamespace.enabled)
+# Only PRs from KAN-* branches (no release-please / bot PRs). The dev node is small (12 GB):
+# each preview is 1 pod with a 384Mi limit and a 1Gi namespace quota.
+# Add another web app = one list element below + preview.yml + previews/<app>/values.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: previews
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - app: qc-admin-web
+                  short: admin
+                  # Same as envs/dev/env.yaml (previews run on the dev cluster).
+                  domain: 130-210-93-66.sslip.io
+          - pullRequest:
+              # Public repo: no token needed (60 GitHub API calls/hour; this uses ~20).
+              github:
+                owner: KIRANAMART
+                repo: "{{ .app }}"
+              filters:
+                - branchMatch: "^KAN-[0-9]+"
+              requeueAfterSeconds: 180
+  template:
+    metadata:
+      name: "{{ .app }}-pr-{{ .number }}"
+      labels:
+        kiranamart.io/env: preview
+        kiranamart.io/service: "{{ .app }}"
+        kiranamart.io/pr: "{{ .number }}"
+      finalizers:
+        # Deleting the Application deletes its resources (and so the namespace).
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: kiranamart
+      source:
+        repoURL: https://github.com/KIRANAMART/qc-gitops.git
+        targetRevision: main
+        path: "charts/{{ .app }}"
+        helm:
+          releaseName: "{{ .app }}"
+          valueFiles:
+            - "../../previews/{{ .app }}/values.yaml"
+          parameters:
+            - name: global.env
+              value: preview
+            - name: global.domain
+              value: "{{ .domain }}"
+            - name: image.tag
+              value: "{{ .head_sha }}"
+            - name: components.web.ingress.subdomain
+              value: "{{ .short }}-pr-{{ .number }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "kiranamart-preview-{{ .short }}-pr-{{ .number }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        # No CreateNamespace: the chart renders the Namespace, so it is deleted with the app.
+        retry:
+          limit: 5
+          backoff: { duration: 30s, factor: 2, maxDuration: 5m }   # image may still be building

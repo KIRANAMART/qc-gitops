@@ -39,6 +39,21 @@ for envfile in envs/*/env.yaml; do
   done
 done
 
+echo "== PR previews (KAN-30) =="
+# Render each preview chart the way apps/previews.yaml does, with a fake PR 1 and head SHA.
+for vals in previews/*/values.yaml; do
+  name=$(basename "$(dirname "$vals")")
+  chart="charts/$name"
+  args=(-f "$vals" --set global.env=preview --set global.domain=preview.example.test
+        --set image.tag=0123456789abcdef0123456789abcdef01234567
+        --set components.web.ingress.subdomain=pr-1)
+  echo "-- $name (preview)"
+  helm lint --strict "$chart" "${args[@]}" >/dev/null || { echo "FAIL helm lint $name (preview)"; fail=1; }
+  out=$(helm template "$name" "$chart" --namespace "kiranamart-preview-pr-1" "${args[@]}")
+  "${KUBECONFORM[@]}" - <<<"$out" || fail=1
+  grep -q '^kind: Namespace$' <<<"$out" || { echo "FAIL $name preview must own its Namespace (deleted on PR close)"; fail=1; }
+done
+
 echo "== Argo CD bootstrap + apps =="
 # Upstream Argo CD CRDs have no published JSON schema; everything else is validated.
 "${KUSTOMIZE[@]}" bootstrap/argocd | "${KUBECONFORM[@]}" -skip CustomResourceDefinition - || fail=1

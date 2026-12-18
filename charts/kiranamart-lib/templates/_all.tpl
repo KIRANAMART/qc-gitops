@@ -5,6 +5,7 @@ Usage in a service chart: {{ include "kiranamart-lib.all" . }}
 */}}
 {{- define "kiranamart-lib.all" -}}
 {{- $ctx := . -}}
+{{- include "kiranamart-lib.previewExtras" . }}
 {{- range $name, $c := .Values.components }}
 {{- if $c.enabled }}
 {{- $args := dict "ctx" $ctx "component" $name "c" $c }}
@@ -176,4 +177,56 @@ spec:
                 name: {{ include "kiranamart-lib.fullname" .ctx }}-{{ .component }}
                 port:
                   name: http
+{{- end -}}
+
+
+{{/*
+KAN-30 PR previews: the preview app owns its namespace (Namespace + ResourceQuota in the release),
+so Argo CD deletes the whole namespace when the PR closes. sealedEnv renders the envFromSecret
+Secret from a cluster-wide SealedSecret (sealed once with kubeseal --scope cluster-wide).
+Normal envs leave both off: their namespace and secrets live in platform/<env>/.
+*/}}
+{{- define "kiranamart-lib.previewExtras" -}}
+{{- with .Values.ownNamespace }}
+{{- if .enabled }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: kiranamart
+    kiranamart.io/preview: "true"
+{{- with .quota }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: preview-quota
+  namespace: {{ $.Release.Namespace }}
+spec:
+  hard:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and .Values.envFromSecret .Values.sealedEnv }}
+{{- with .Values.sealedEnv.encryptedData }}
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: {{ $.Values.envFromSecret }}
+  annotations:
+    sealedsecrets.bitnami.com/cluster-wide: "true"
+spec:
+  encryptedData:
+    {{- toYaml . | nindent 4 }}
+  template:
+    metadata:
+      name: {{ $.Values.envFromSecret }}
+      annotations:
+        sealedsecrets.bitnami.com/cluster-wide: "true"
+{{- end }}
+{{- end }}
 {{- end -}}

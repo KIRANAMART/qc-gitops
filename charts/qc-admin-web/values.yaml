@@ -23,6 +23,10 @@ env:
   FEATURE_R2: "false"
 # Secrets (session secret, API keys) come from this Secret: External Secrets Operator later, kubectl now.
 envFromSecret: qc-admin-web-env
+# KAN-30 PR previews only (previews/qc-admin-web/values.yaml): own namespace + cluster-wide sealed env.
+ownNamespace:
+  enabled: false
+sealedEnv: {}
 
 components:
   web:
