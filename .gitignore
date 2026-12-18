@@ -3,3 +3,6 @@
 !.env.example
 # Built by "helm dependency build" (locally, in CI and by Argo CD)
 charts/*/charts/
+
+# Claude Code personal settings
+.claude/settings.local.json
