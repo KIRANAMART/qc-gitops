@@ -1,0 +1,111 @@
+# KAN-39 (OPS-2): Kong OSS API gateway, DB-less, on the k3s dev node.
+# Flow: Cloudflare/Internet -> Traefik (TLS, Let's Encrypt) -> Kong (routes, rate limit, request id)
+#       -> qc-backend-api. The backend chart's own ingress is off in envs/dev/qc-backend/values.yaml.
+# Kong 3.9 is the last open source (Apache-2.0) Kong Gateway line; official image is multi-arch (ARM node).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  namespace: kiranamart-dev
+  labels: { app.kubernetes.io/name: kong, app.kubernetes.io/part-of: kiranamart }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: kong }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: kong, app.kubernetes.io/part-of: kiranamart }
+      annotations:
+        # Bump after every change of kong-config.yaml (DB-less Kong reads the file only at start).
+        kiranamart.dev/config-version: "1"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000      # "kong" user in the official image
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: kong
+          image: kong:3.9.5
+          env:
+            - { name: KONG_DATABASE, value: "off" }
+            - { name: KONG_DECLARATIVE_CONFIG, value: /kong/kong.yaml }
+            - { name: KONG_PREFIX, value: /kong_prefix }
+            - { name: KONG_PROXY_LISTEN, value: "0.0.0.0:8000" }
+            - { name: KONG_ADMIN_LISTEN, value: "off" }          # no Admin API: config only from Git
+            - { name: KONG_STATUS_LISTEN, value: "0.0.0.0:8100" } # /status/ready for probes
+            - { name: KONG_NGINX_WORKER_PROCESSES, value: "1" }  # small node: one worker
+            - { name: KONG_MEM_CACHE_SIZE, value: "64m" }
+            - { name: KONG_PROXY_ACCESS_LOG, value: /dev/stdout }
+            - { name: KONG_PROXY_ERROR_LOG, value: /dev/stderr }
+            - { name: KONG_HEADERS, value: "off" }                # no Server/Via/latency headers
+            # Only Traefik talks to Kong (ClusterIP), so take the client IP from X-Forwarded-For
+            # for per-client rate limits.
+            - { name: KONG_TRUSTED_IPS, value: "0.0.0.0/0,::/0" }
+            - { name: KONG_REAL_IP_HEADER, value: X-Forwarded-For }
+            - { name: KONG_REAL_IP_RECURSIVE, value: "on" }
+            - { name: KONG_ANONYMOUS_REPORTS, value: "off" }
+          ports:
+            - { name: proxy, containerPort: 8000 }
+            - { name: status, containerPort: 8100 }
+          readinessProbe:
+            httpGet: { path: /status/ready, port: status }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /status, port: status }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: config, mountPath: /kong, readOnly: true }
+            - { name: prefix, mountPath: /kong_prefix }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: kong-config }
+        - name: prefix
+          emptyDir: { sizeLimit: 64Mi }
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong-proxy
+  namespace: kiranamart-dev
+spec:
+  type: ClusterIP
+  selector: { app.kubernetes.io/name: kong }
+  ports:
+    - { name: http, port: 80, targetPort: proxy }
+---
+# api.<domain> now goes to Kong (was qc-backend-api directly in KAN-47).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kong-proxy
+  namespace: kiranamart-dev
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [api.130-210-93-66.sslip.io]
+      secretName: kong-proxy-tls
+  rules:
+    - host: api.130-210-93-66.sslip.io   # same domain as envs/dev/env.yaml
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kong-proxy
+                port: { name: http }
