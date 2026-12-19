@@ -12,7 +12,7 @@ one small agent and sends everything out:
 Traces (OpenTelemetry in the backend) and Sentry in the web apps are follow-ups.
 
 ## What Alloy collects
-- `probe_success{job="backend-health", instance="qc-backend-health|qc-backend-ready"}`: 1 = up,
+- `probe_success{job="integrations/blackbox/qc-backend-health"}` (and `...-ready`): 1 = up,
   0 = down. Probes `http://qc-backend-api.kiranamart-dev.svc:8000/health` and `/ready` every 60 s.
 - `container_cpu_usage_seconds_total`, `container_memory_working_set_bytes` (cAdvisor) for
   namespaces kiranamart-dev, argocd, monitoring.
@@ -51,12 +51,12 @@ kubectl create secret generic qc-backend-env -n kiranamart-dev --dry-run=client 
 1. Contact points (type Email): `infra-email`, `payments-email`, `security-email`, each with its own address.
 2. Notification policies: default policy -> `infra-email`; child policy `area = payments` ->
    `payments-email`; child policy `area = security` -> `security-email`.
-3. Alert rule `Backend down`: query `min(probe_success{job="backend-health"})`, threshold below 1,
+3. Alert rule `Backend down`: query `min(probe_success{job=~"integrations/blackbox/qc-backend-.*"})`, threshold below 1,
    pending period 3m, label `area = infra`.
 Every new rule gets an `area` label; without it, it goes to infra.
 
 ## Checks
-- Metrics: Explore > Prometheus: `probe_success{job="backend-health"}` shows 1.
+- Metrics: Explore > Prometheus: `probe_success{job=~"integrations/blackbox/qc-backend-.*"}` shows 1.
 - Logs: `kubectl -n kiranamart-dev run kan40-log --image=busybox:1.37 --restart=Never -- sh -c 'echo KAN-40 log test; sleep 120'`,
   then Explore > Loki: `{namespace="kiranamart-dev"} |= "KAN-40 log test"`. Delete the pod after.
 - Alert: Contact points > `infra-email` > Test.
