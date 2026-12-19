@@ -36,12 +36,14 @@ env:
   SESSION_DRIVER: array        # stateless API: no session table
   OUTBOX_DRIVER: log           # sqs once AWS exists (KAN-45)
   MAIL_MAILER: log
+  # KAN-40: Sentry errors; the DSN (SENTRY_LARAVEL_DSN) is in the sealed qc-backend-env.
+  SENTRY_ENVIRONMENT: "{{ .Values.global.env }}"
 # Values read from Secrets that already exist (KAN-36 sealed secrets), so nothing is sealed twice.
 secretEnv:
   DB_PASSWORD: { secret: postgres-credentials, key: APP_DB_PASSWORD }
   REDIS_PASSWORD: { secret: redis-credentials, key: REDIS_PASSWORD }
 # Own secrets of the backend (SealedSecret platform/<env>/sealed/qc-backend-env.sealed.yaml):
-# APP_KEY, and optionally HORIZON_ADMIN_USER + HORIZON_ADMIN_PASSWORD_HASH (bcrypt) for /horizon.
+# APP_KEY, SENTRY_LARAVEL_DSN (KAN-40), and optionally HORIZON_ADMIN_USER + HORIZON_ADMIN_PASSWORD_HASH (bcrypt) for /horizon.
 envFromSecret: qc-backend-env
 
 # PreSync job "php artisan migrate --force". Switch on once the environment has its database.
