@@ -48,9 +48,21 @@ Until then use the CLI without the UI: `argocd app list --core`.
 ## 5. App secrets
 Same way (docs/secrets.md): `qc-admin-web-env`, `qc-backend-env` in namespace `kiranamart-dev`, files in `platform/dev/sealed/`.
 
-## 6. Optional: instant sync with a GitHub webhook
-qc-gitops > Settings > Webhooks > Add: `https://argocd.<D>/api/webhook`, content type JSON, push events.
-Without it Argo CD polls every 60-75 s.
+## 6. Auto-deploy to dev (KAN-29) and instant sync with a GitHub webhook
+Every merge to main in qc-backend / qc-admin-web / qc-customer-web / qc-vendor-web: `image.yml` builds, signs
+and pushes the image, then the shared `promote-dev.yml` pushes one commit `deploy(dev): <svc> <sha7>` here
+(only `envs/dev/<svc>/values.yaml`, body links the source commit). Staging/prod stay manual PRs.
+- Deploy key: `ssh-keygen -t ed25519 -N "" -C kiranamart-deploy-bot -f /tmp/gitops_deploy` ;
+  qc-gitops > Settings > Deploy keys > Add `/tmp/gitops_deploy.pub`, **Allow write access** ;
+  org secret `GITOPS_DEPLOY_KEY` = `/tmp/gitops_deploy` (private), repos backend + 3 web; then delete `/tmp/gitops_deploy*`.
+- qc-gitops ruleset on main > Bypass list > add **Deploy keys** (only the bot key can push without a PR).
+- Webhook (recommended, sync in seconds instead of polling every 60-75 s): qc-gitops > Settings > Webhooks > Add:
+  `https://argocd.<D>/api/webhook`, content type JSON, push events, secret = a random string that is also set with
+  `kubectl -n argocd patch secret argocd-secret -p '{"stringData":{"webhook.github.secret":"<same>"}}'`.
+- If a new commit is not picked up (KAN-47 needed a hard refresh): `argocd app get qc-backend-dev --core` and look at
+  "Sync Revision" and "Operation". A sync stuck "Running" (e.g. a PreSync hook waiting on a pod) blocks new auto-syncs:
+  `argocd app terminate-op qc-backend-dev --core`. Polling settings apply only after
+  `kubectl -n argocd rollout restart deploy argocd-repo-server statefulset argocd-application-controller`.
 
 ## Checks (acceptance criteria)
 | AC | How to check |

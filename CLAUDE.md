@@ -17,7 +17,7 @@ CI (`pr-checks.yml`): governance, security, "GitOps (helm lint, kubeconform)".
 
 ## Structure
 - Add a service: `charts/<service>/` (depends on `kiranamart-lib`, `templates/all.yaml` includes it) + `envs/<env>/<service>/values.yaml`. Add an environment: `envs/<env>/env.yaml`.
-- Deploy = PR that changes `image.tag` (full commit SHA). Secrets: `envFromSecret` names a Secret that comes from a SealedSecret in `platform/dev/sealed/` (KAN-35); a plain Secret is never in Git (`validate.sh` fails on one).
+- Deploy: dev is automatic (KAN-29): after a merge to main in an app repo, qc-ci-templates `promote-dev.yml` pushes `deploy(dev): <svc> <sha7>` changing `envs/dev/<svc>/values.yaml` `image.tag` (full commit SHA) via a deploy key (ruleset bypass). Staging/prod = PR that changes `image.tag`. Secrets: `envFromSecret` names a Secret that comes from a SealedSecret in `platform/dev/sealed/` (KAN-35); a plain Secret is never in Git (`validate.sh` fails on one).
 
 ## Rules
 - dev deploys automatically after merge; staging by PR promotion; prod needs approval and uses canary (Argo Rollouts).
