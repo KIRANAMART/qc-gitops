@@ -48,7 +48,7 @@ spec:
               }
 
               // Backend health: the same /health and /ready that Kubernetes probes use.
-              // Metric probe_success{job="backend-health"} = 1 healthy, 0 down.
+              // Metric probe_success{job=~"integrations/blackbox/qc-backend-.*"} = 1 healthy, 0 down.
               prometheus.exporter.blackbox "backend" {
                 config = "{ modules: { http_2xx: { prober: http, timeout: 5s } } }"
                 target {
