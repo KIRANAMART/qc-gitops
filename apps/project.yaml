@@ -20,3 +20,6 @@ spec:
     - { group: apps, kind: Deployment }
     - { group: batch, kind: Job }
     - { group: networking.k8s.io, kind: Ingress }
+    # KAN-30 previews: the preview chart owns its quota and cluster-wide SealedSecret.
+    - { group: "", kind: ResourceQuota }
+    - { group: bitnami.com, kind: SealedSecret }
