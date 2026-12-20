@@ -3,4 +3,4 @@
 image:
   # qc-vendor-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-vendor-web:<sha>
   # as a multi-arch (amd64 + arm64) index since KAN-47 (the dev node is ARM).
-  tag: 4266b03a1b5ddac34d947f2104ba61cac14709e7
+  tag: fd7e7a8cbc5a72cb8f363fb8d73ebc58bf3d2ff6
