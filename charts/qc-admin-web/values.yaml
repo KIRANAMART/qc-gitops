@@ -40,6 +40,7 @@ components:
       enabled: true
       className: traefik
       subdomain: admin
+      clusterIssuer: letsencrypt-prod   # HTTPS via cert-manager (KAN-35); host admin.<domain>. Lost in KAN-73 #16, restored in KAN-78
     resources:
       requests: { cpu: 50m, memory: 128Mi }
       limits: { memory: 512Mi }
