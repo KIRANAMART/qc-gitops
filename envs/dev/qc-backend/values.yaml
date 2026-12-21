@@ -30,3 +30,13 @@ env:
   # to the sealed qc-backend-env (docs/brevo-email.md).
   MAIL_MAILER: log
   MAIL_FROM_NAME: KiranaMart (dev)
+  # KAN-174 (IAM-I5): customer login on dev. Email links go to the customer web.
+  CUSTOMER_EMAIL_VERIFY_URL: "https://shop.{{ .Values.global.domain }}/verify-email"
+  CUSTOMER_PASSWORD_RESET_URL: "https://shop.{{ .Values.global.domain }}/reset-password"
+  # OTP SMS: "log" = the code is printed in the API log (kubectl logs deploy/qc-backend-api).
+  # A real DLT SMS gateway comes with ENG-2 (KAN-139).
+  SMS_DRIVER: log
+  # Google sign-in: check Google ID tokens; client id(s) from docs/google-sign-in.md (comma separated,
+  # same value as qc-customer-web GOOGLE_CLIENT_ID). Empty = Google sign-in answers 503 "not available".
+  CUSTOMER_GOOGLE_DRIVER: google
+  CUSTOMER_GOOGLE_CLIENT_IDS: ""

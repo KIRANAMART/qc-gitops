@@ -4,3 +4,13 @@ image:
   # qc-customer-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-customer-web:<sha>
   # as a multi-arch (amd64 + arm64) index since KAN-47 (the dev node is ARM).
   tag: 115b431dde46f095c04f425fdef428d4d392c09f
+
+# KAN-174 (IAM-I5): real customer login. The customer web's server side calls the backend through
+# Kong inside the cluster (platform/dev/kong, Service kong-proxy:80), like the admin web (KAN-170).
+env:
+  AUTH_MODE: laravel
+  CUSTOMER_API_URL: http://kong-proxy
+  # Google OAuth web client id (public value, not a secret). Empty = Google button shows
+  # "not available". Create it with docs/google-sign-in.md and paste it here AND in qc-backend
+  # CUSTOMER_GOOGLE_CLIENT_IDS (same value).
+  GOOGLE_CLIENT_ID: ""
