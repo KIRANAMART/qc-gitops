@@ -4,3 +4,9 @@ image:
   # qc-vendor-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-vendor-web:<sha>
   # as a multi-arch (amd64 + arm64) index since KAN-47 (the dev node is ARM).
   tag: fd7e7a8cbc5a72cb8f363fb8d73ebc58bf3d2ff6
+
+# KAN-175 (IAM-I6): real vendor login. The vendor web's server side calls the backend through Kong
+# inside the cluster (platform/dev/kong, Service kong-proxy:80), like the admin and customer web.
+env:
+  AUTH_MODE: laravel
+  VENDOR_API_URL: http://kong-proxy

@@ -40,3 +40,6 @@ env:
   # same value as qc-customer-web GOOGLE_CLIENT_ID). Empty = Google sign-in answers 503 "not available".
   CUSTOMER_GOOGLE_DRIVER: google
   CUSTOMER_GOOGLE_CLIENT_IDS: ""
+  # KAN-175 (IAM-I6): set-password (invite) and reset links of vendor users, sent by SMS and email.
+  VENDOR_INVITE_URL: "https://vendor.{{ .Values.global.domain }}/set-password"
+  VENDOR_PASSWORD_RESET_URL: "https://vendor.{{ .Values.global.domain }}/reset-password"

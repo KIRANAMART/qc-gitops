@@ -1,7 +1,9 @@
 # Email on dev: log mailer now, Brevo later (KAN-170)
 
 The backend sends staff password reset emails (KAN-158) and staff invite emails (KAN-159, link to
-`https://admin.<domain>/set-password`, KAN-171) from the **worker** (queued notifications).
+`https://admin.<domain>/set-password`, KAN-171) from the **worker** (queued notifications). Vendor users with
+an email get their invite and reset links by email too (KAN-175, links to `https://vendor.<domain>/...`); the SMS
+copy of the same link is in the **API** log (`SMS (log driver)`).
 
 ## Now: log mailer (default, nothing to set up)
 `MAIL_MAILER: log` in `envs/dev/qc-backend/values.yaml`. The whole email, with the reset link, is
