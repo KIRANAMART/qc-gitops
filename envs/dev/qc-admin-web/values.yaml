@@ -2,3 +2,10 @@
 # Rollback = git revert of that commit.
 image:
   tag: c864af6c3c8049c80bb12e6c1726868f4bb71719   # qc-admin-web main commit; the image pipeline (KAN-28) pushes ghcr.io/kiranamart/qc-admin-web:<sha>
+
+# KAN-170 (IAM-I1): real staff login. The admin web's server side (BFF) calls the backend
+# through Kong inside the cluster (platform/dev/kong, Service kong-proxy:80), the same gateway
+# as https://api.<domain>, so Kong's limits and X-Request-Id apply to admin calls too.
+env:
+  AUTH_MODE: laravel
+  ADMIN_API_URL: http://kong-proxy
