@@ -20,6 +20,8 @@ components:
 env:
   # Reset emails link to the admin web.
   STAFF_PASSWORD_RESET_URL: "https://admin.{{ .Values.global.domain }}/reset-password"
+  # KAN-171 (IAM-I2): invite emails of new staff users link to the admin web set-password page.
+  STAFF_INVITE_URL: "https://admin.{{ .Values.global.domain }}/set-password"
   # k3s pod network: Traefik, Kong and the admin web BFF. Their X-Forwarded-For is believed,
   # so login limits, lockout and sessions see the browser's IP, not a pod IP.
   TRUSTED_PROXIES: 10.42.0.0/16

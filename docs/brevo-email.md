@@ -1,6 +1,7 @@
 # Email on dev: log mailer now, Brevo later (KAN-170)
 
-The backend sends staff password reset emails (KAN-158) from the **worker** (queued notification).
+The backend sends staff password reset emails (KAN-158) and staff invite emails (KAN-159, link to
+`https://admin.<domain>/set-password`, KAN-171) from the **worker** (queued notifications).
 
 ## Now: log mailer (default, nothing to set up)
 `MAIL_MAILER: log` in `envs/dev/qc-backend/values.yaml`. The whole email, with the reset link, is
@@ -8,7 +9,8 @@ printed in the worker log:
 ```bash
 kubectl -n kiranamart-dev logs deploy/qc-backend-worker --since=10m | grep -o 'https://admin[^ "]*reset-password?token=[^ "<]*' | sed 's/=3D/=/g' | tail -1
 ```
-The admin web dev e2e test (`pnpm test:e2e:dev` in qc-admin-web) reads the link the same way.
+Invite link of a new staff user: same command with `set-password` instead of `reset-password`.
+The admin web dev e2e test (`pnpm test:e2e:dev` in qc-admin-web) reads both links the same way.
 
 ## Later: Brevo (free plan, 300 emails/day, SMTP relay)
 Backend mailer `brevo` = Laravel's own SMTP transport to `smtp-relay.brevo.com:587` (no extra package).
@@ -31,6 +33,9 @@ Backend mailer `brevo` = Laravel's own SMTP transport to `smtp-relay.brevo.com:5
    (env from a Secret is read only at pod start).
 5. Check: admin web > Forgot password with a real staff email; the email arrives, the link opens
    `https://admin.<domain>/reset-password?token=...`. Brevo > **Transactional > Logs** shows it.
-   For the e2e test with Brevo on, paste the link: `E2E_RESET_LINK='<link>' pnpm test:e2e:dev`.
+   Invite: admin web > Staff users > Add with your own email (plus address, e.g. `you+staff1@gmail.com`);
+   the invite arrives with a link to `/set-password`.
+   The e2e test invites made-up `@kiranamart.test` addresses, so with Brevo on keep running it
+   against a local backend (log mailer), or set `MAIL_MAILER: log` back for the run.
 
 Rotate the SMTP key in Brevo when someone leaves or every 90 days: create a new key, step 3, delete the old key.
