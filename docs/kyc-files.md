@@ -5,7 +5,7 @@ GST certificates, PAN cards, bank proofs and so on lie in the private bucket `ki
 
 | Who | How |
 |---|---|
-| Vendor portal | gets a signed link from the backend and sends the file to the bucket |
+| Vendor portal | its **server** gets a signed link from the backend and sends the file to the bucket |
 | Backend | checks size and type, saves the checked copy |
 | Admin web | its **server** opens the link and passes the file to the browser, so staff never see the storage address |
 
@@ -38,6 +38,19 @@ public: switch it to private at once.**
 | `SignatureDoesNotMatch` | wrong key, or `MEDIA_REGION` is not the region of the bucket |
 | `InvalidArgument` or `NotImplemented` that names `x-amz-acl` | Oracle refuses the "private" header that Laravel sends with every file: tell Claude, it needs a small backend change |
 | `signed 200 ok text/plain` | Oracle ignores the content type in the link. Fine: checked files are saved with the right type |
+
+## No CORS rule (KAN-324)
+
+CORS is only needed when a browser sends files to the bucket itself. Oracle Object Storage has no CORS setting for a
+bucket (Oracle's SDK 2.195.1 has no such field), so the vendor portal's **server** sends the file. The browser only talks
+to `https://vendor.<domain>`, and nobody has to change the bucket.
+
+Test it from the browser to the bucket, in qc-vendor-web (`e2e-dev/README.md`): `pnpm test:e2e:dev vendor-registration`.
+
+| The upload box says | Look here |
+|---|---|
+| "We couldn't save the file" | `kubectl -n kiranamart-dev logs deploy/qc-vendor-web-web \| grep "document upload"`: `storage answered 403` = key or policy, see the table above; `failed TypeError` or `TimeoutError` = the pod can't reach the storage address |
+| "The upload stopped", only for large files on slow internet | Traefik v3 ends a request after 60 seconds by default (`respondingTimeouts.readTimeout`). 5 MB in 60 seconds needs about 0.7 Mbit/s. Not changed so far |
 
 ## Turn it off again
 
