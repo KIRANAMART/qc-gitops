@@ -10,3 +10,10 @@ image:
 env:
   AUTH_MODE: laravel
   VENDOR_API_URL: http://kong-proxy
+  # KAN-325: Google Maps and the address search on the Locations screens, docs/google-maps.md. The browser
+  # key is public (limited to our websites); empty = no map, the position is typed. The secret
+  # GOOGLE_MAPS_SERVER_KEY goes in the sealed Secret qc-vendor-web-env; without it only the search is missing.
+  MAP_PROVIDER: google
+  GOOGLE_MAPS_BROWSER_KEY: ""
+  # Empty = Google's test style (DEMO_MAP_ID), fine on dev.
+  GOOGLE_MAPS_MAP_ID: ""

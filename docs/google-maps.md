@@ -1,7 +1,8 @@
-# Google Maps on dev (KAN-268 + KAN-303 admin web, KAN-270 + KAN-306 customer web)
+# Google Maps on dev (KAN-268 + KAN-303 admin web, KAN-270 + KAN-306 customer web, KAN-325 vendor web)
 
 The admin web shows Google Maps in the store screens (pin) and searches addresses. The customer web shows the map
-under the delivery pin, searches places while typing and finds the address of a point. Google can limit a key
+under the delivery pin, searches places while typing and finds the address of a point. The vendor web shows the map with
+the pin and the delivery circle of a shop location and searches its address while typing. Google can limit a key
 either to websites or to IP addresses, not both, so there is one browser key and one server key per app:
 
 | Key | Used by | Limited to | Kept in |
@@ -9,8 +10,9 @@ either to websites or to IP addresses, not both, so there is one browser key and
 | `maps-browser-dev` | the browser, draws the map | our websites + Maps JavaScript API | plain value `GOOGLE_MAPS_BROWSER_KEY` (everybody can see it in the page, that is normal) |
 | `maps-server-dev` | the admin web server, `GET /api/maps/address-search` | the server's IP + Geocoding API | **sealed** `GOOGLE_MAPS_SERVER_KEY` in `qc-admin-web-env` |
 | `maps-server-shop-dev` | the customer web server, `/api/places/*` | the server's IP + Places API (New) + Geocoding API | **sealed** `GOOGLE_MAPS_SERVER_KEY` in `qc-customer-web-env` |
+| `maps-server-vendor-dev` | the vendor web server, `/api/places/*` | the server's IP + Places API (New) | **sealed** `GOOGLE_MAPS_SERVER_KEY` in `qc-vendor-web-env` |
 
-Without the browser key there is no map and staff type latitude and longitude. Without the server key the map
+Without the browser key there is no map and staff and vendors type latitude and longitude. Without the server key the map
 works and only the address search is missing. On the customer web the pin step then has no map, and the search
 uses a short test list of areas ("Test list" under the results). So this can be merged before the keys exist.
 
@@ -31,6 +33,7 @@ uses a short test list of areas ("Test list" under the results). So this can be 
 - Application restrictions: **Websites**, add
   - `https://admin.130-210-93-66.sslip.io`
   - `https://shop.130-210-93-66.sslip.io`
+  - `https://vendor.130-210-93-66.sslip.io`
   - `http://localhost:3000` (local `pnpm dev`)
 - API restrictions: **Restrict key** -> only **Maps JavaScript API**.
 
@@ -44,7 +47,8 @@ Same way, name `maps-server-dev`:
 - API restrictions: only **Geocoding API**.
 
 Then `maps-server-shop-dev` for the customer web: same IP, API restrictions **Places API (New)** and
-**Geocoding API**. A key of its own, so each app can do only what it needs and one key can be replaced alone.
+**Geocoding API**. And `maps-server-vendor-dev` for the vendor web: same IP, API restriction only
+**Places API (New)**. Keys of their own, so each app can do only what it needs and one key can be replaced alone.
 
 For the search on your laptop make another key `maps-server-local` with your home IP and put it in `.env.local`
 only. Never paste a server key in Git, chat or Jira.
@@ -74,10 +78,20 @@ unset K
 ```
 Paste the same browser key in `envs/dev/qc-customer-web/values.yaml`.
 
+Vendor web: the same, also a new file (if it is already there, use `--merge-into`):
+```bash
+read -rsp 'Vendor server key: ' K; echo
+kubectl create secret generic qc-vendor-web-env -n kiranamart-dev --dry-run=client -o yaml \
+  --from-literal=GOOGLE_MAPS_SERVER_KEY="$K" \
+  | kubeseal -o yaml > platform/dev/sealed/qc-vendor-web-env.sealed.yaml
+unset K
+```
+Paste the same browser key in `envs/dev/qc-vendor-web/values.yaml`.
+
 Run `scripts/validate.sh`, open the PR `KAN-303: Google Maps keys for dev`. After the merge restart the apps, because
 a pod reads secrets only at start:
 ```bash
-kubectl -n kiranamart-dev rollout restart deploy/qc-admin-web-web deploy/qc-customer-web-web
+kubectl -n kiranamart-dev rollout restart deploy/qc-admin-web-web deploy/qc-customer-web-web deploy/qc-vendor-web-web
 ```
 The secret scan may flag the browser key (`AIza...`). It is public on purpose: add only that finding's fingerprint
 to `.gitleaksignore` and say so in the PR. Never do that for the server key.
@@ -96,6 +110,9 @@ to `.gitleaksignore` and say so in the PR. Never do that for the server key.
    visit): type a street, "Google Maps" stands under the results
    and not "Test list". Pick one: the map opens there. "Use my current location" names your own area.
 6. `pnpm test:e2e:dev location` in qc-customer-web: 4 passed, none skipped.
+7. https://vendor.130-210-93-66.sslip.io > Locations > Add location (as the owner of an approved shop): search the
+   street, pick it, the pin and the 3 km circle are there. Move the radius, drag the pin, save.
+8. `pnpm test:e2e:dev vendor-locations` in qc-vendor-web: 7 passed, none skipped.
 
 | What you see | Reason |
 |---|---|
@@ -103,7 +120,8 @@ to `.gitleaksignore` and say so in the PR. Never do that for the server key.
 | "Address search isn't working right now" | `kubectl -n kiranamart-dev logs deploy/qc-admin-web-web \| grep 'address search failed'` shows Google's reason, mostly the IP of step 3 |
 | Customer web: "Test list" under the results | `GOOGLE_MAPS_SERVER_KEY` is not in `qc-customer-web-env`, or the pod was not restarted |
 | Customer web: place search doesn't work | `kubectl -n kiranamart-dev logs deploy/qc-customer-web-web \| grep '^google .* failed'` shows Google's reason: API not enabled, not allowed for the key, or wrong IP |
-| Admin web: no search box | `GOOGLE_MAPS_SERVER_KEY` is not in the secret, or the pod was not restarted |
+| Vendor web: "Couldn't search now" | `kubectl -n kiranamart-dev logs deploy/qc-vendor-web-web \| grep 'address search failed'` shows Google's reason |
+| Admin or vendor web: no search box | `GOOGLE_MAPS_SERVER_KEY` is not in the secret, or the pod was not restarted |
 
 ## Good to know
 - Pins need a **map id**. Empty `GOOGLE_MAPS_MAP_ID` uses Google's test id `DEMO_MAP_ID`. For production make a real
