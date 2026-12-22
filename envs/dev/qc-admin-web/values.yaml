@@ -9,3 +9,11 @@ image:
 env:
   AUTH_MODE: laravel
   ADMIN_API_URL: http://kong-proxy
+  # KAN-268 (STR-I2): Google Maps in the store screens. The browser key is public (Google accepts it
+  # only from our websites); the server key for the address search is secret and lives in the sealed
+  # qc-admin-web-env as GOOGLE_MAPS_SERVER_KEY. Steps: docs/google-maps.md.
+  # Empty browser key = no map, staff type latitude and longitude.
+  MAP_PROVIDER: google
+  GOOGLE_MAPS_BROWSER_KEY: ""
+  # Optional map style; empty = Google's default test id.
+  GOOGLE_MAPS_MAP_ID: ""
