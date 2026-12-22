@@ -9,7 +9,7 @@ Everything runs on the k3s dev node in namespace `kiranamart-dev`, managed by Ar
 | Redis 8 | `redis:6379` (password) | cache, cart, Horizon queues (no SQS in Phase 1) | `redis.yaml` |
 | Nightly backup | CronJob `postgres-backup` 03:00 IST | pg_dump -> bucket `kiranamart-dev-backups/postgres/`, 14 days | `backup.yaml` |
 | Restore test | CronJob `postgres-restore-check` Sunday 04:00 IST | restores newest dump into `restore_check`, then drops it | `backup.yaml` |
-| Media bucket | `kiranamart-dev-media` (private) | images; apps use signed S3 URLs, CDN when a domain exists | qc-infra-terraform |
+| Media bucket | `kiranamart-dev-media` (private) | KYC files of vendors ([kyc-files.md](kyc-files.md)), later images; apps use signed S3 URLs, CDN when a domain exists | qc-infra-terraform |
 
 Only pods in `kiranamart-dev` can reach PostgreSQL/Redis (`network-policy.yaml`); nothing is exposed outside the cluster.
 Data volumes (`data-postgres-0`, `data-redis-0`) are kept even if a StatefulSet is deleted.
@@ -20,7 +20,7 @@ Data volumes (`data-postgres-0`, `data-redis-0`) are kept even if a StatefulSet 
 |---|---|
 | `postgres-credentials` | `POSTGRES_PASSWORD` (superuser, backups only), `APP_DB_PASSWORD` (role `qc_app`) |
 | `redis-credentials` | `REDIS_PASSWORD` |
-| `object-storage-s3` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (OCI Customer Secret Key), `S3_ENDPOINT` |
+| `object-storage-s3` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (OCI Customer Secret Key), `S3_ENDPOINT`. Used by the backup jobs and by qc-backend as `MEDIA_*` (KAN-322) |
 
 ```bash
 kubectl create secret generic postgres-credentials -n kiranamart-dev \

@@ -43,3 +43,17 @@ env:
   # KAN-175 (IAM-I6): set-password (invite) and reset links of vendor users, sent by SMS and email.
   VENDOR_INVITE_URL: "https://vendor.{{ .Values.global.domain }}/set-password"
   VENDOR_PASSWORD_RESET_URL: "https://vendor.{{ .Values.global.domain }}/reset-password"
+  # KAN-322 (VND-I1): status page of a vendor application, linked in SMS and emails to the applicant.
+  VENDOR_APPLICATION_URL: "https://vendor.{{ .Values.global.domain }}/application"
+  # KYC files of vendors: the private bucket (KAN-36). Its endpoint and key come from secretEnv below.
+  # Check it after a change: docs/kyc-files.md.
+  VENDOR_DOCUMENTS_DISK: media
+  MEDIA_BUCKET: kiranamart-dev-media
+  MEDIA_REGION: ap-mumbai-1
+
+# KAN-322: the storage-only key that the nightly backup uses too (SealedSecret object-storage-s3), so it is
+# not sealed twice. Added to the chart's own secretEnv (DB and Redis passwords).
+secretEnv:
+  MEDIA_ENDPOINT: { secret: object-storage-s3, key: S3_ENDPOINT }
+  MEDIA_ACCESS_KEY_ID: { secret: object-storage-s3, key: AWS_ACCESS_KEY_ID }
+  MEDIA_SECRET_ACCESS_KEY: { secret: object-storage-s3, key: AWS_SECRET_ACCESS_KEY }
