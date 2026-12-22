@@ -14,3 +14,8 @@ env:
   # "not available". Create it with docs/google-sign-in.md and paste it here AND in qc-backend
   # CUSTOMER_GOOGLE_CLIENT_IDS (same value).
   GOOGLE_CLIENT_ID: ""
+  # KAN-270: Google Maps and place search in the location picker, docs/google-maps.md. The browser key
+  # is public (limited to our websites); empty = no map. The secret GOOGLE_MAPS_SERVER_KEY goes in the
+  # sealed Secret qc-customer-web-env; until then the search uses a short test list of areas.
+  MAP_PROVIDER: google
+  GOOGLE_MAPS_BROWSER_KEY: ""
