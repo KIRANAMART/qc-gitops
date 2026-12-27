@@ -15,6 +15,10 @@ components:
   api:
     ingress:
       enabled: false
+  # KAN-381: a photo of 25 megapixels needs about 240 MB while it is resized, next to the other queue processes.
+  worker:
+    resources:
+      limits: { memory: 768Mi }
 
 # KAN-170 (IAM-I1): staff login from the admin web on dev.
 env:
@@ -50,6 +54,13 @@ env:
   VENDOR_DOCUMENTS_DISK: media
   MEDIA_BUCKET: kiranamart-dev-media
   MEDIA_REGION: ap-mumbai-1
+  # KAN-381 (CAT-I2): photos of products, categories and brands in the same bucket, folder catalog/. API and worker
+  # are different pods, so with "local" no photo would ever get its shop sizes.
+  CATALOG_MEDIA_DISK: media
+  # Cloudflare in front of the shop sizes, without a slash at the end: https://kiranamart-dev-images.<name>.workers.dev
+  # Empty = signed links to the bucket that end after an hour: photos work, but not through the CDN.
+  # Fill it in only after the check in docs/product-photos.md.
+  CATALOG_MEDIA_URL: ""
 
 # KAN-322: the storage-only key that the nightly backup uses too (SealedSecret object-storage-s3), so it is
 # not sealed twice. Added to the chart's own secretEnv (DB and Redis passwords).
