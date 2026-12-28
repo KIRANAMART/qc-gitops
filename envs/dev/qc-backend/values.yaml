@@ -63,6 +63,8 @@ env:
   CATALOG_MEDIA_URL: ""
   # KAN-382: the page that the email "Your import is done" links to.
   CATALOG_FILES_URL: "https://admin.{{ .Values.global.domain }}/dashboard/catalog/import"
+  # KAN-449: the same for "Your price file is done".
+  PRICING_FILES_URL: "https://admin.{{ .Values.global.domain }}/dashboard/pricing/import"
 
 # KAN-322: the storage-only key that the nightly backup uses too (SealedSecret object-storage-s3), so it is
 # not sealed twice. Added to the chart's own secretEnv (DB and Redis passwords).
